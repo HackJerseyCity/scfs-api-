@@ -1,0 +1,2 @@
+#!/bin/sh
+# Post-deploy hook (no-op for now)

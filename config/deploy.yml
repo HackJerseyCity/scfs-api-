@@ -1,0 +1,29 @@
+service: scfs-api
+image: aosik/scfs-api
+
+servers:
+  web:
+    hosts:
+      - 89.167.56.225
+
+registry:
+  username: aosik
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  clear:
+    DATA_DIR: /app/data
+  secret:
+    - OPENAI_API_KEY
+
+volumes:
+  - scfs_api_data:/app/data
+
+proxy:
+  ssl: true
+  host: scfs-api.hackjc.org
+  app_port: 8000
+
+builder:
+  arch: amd64
