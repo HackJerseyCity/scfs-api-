@@ -6,10 +6,13 @@ Ported from ../web/src/sentiment/llm.py.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 
 import httpx
+
+log = logging.getLogger(__name__)
 
 from src.config import LLM_BACKEND, OLLAMA_URL, OLLAMA_MODEL, OPENAI_MODEL
 
@@ -134,6 +137,7 @@ _NEUTRAL_DIMENSION = {"label": "neutral", "confidence": 0.0, "reasoning": ""}
 def _call_openai(prompt: str, model: str) -> str:
     from openai import OpenAI
 
+    log.info("Calling OpenAI (%s) for sentiment analysis", model)
     client = OpenAI()
     resp = client.chat.completions.create(
         model=model,

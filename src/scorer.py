@@ -212,10 +212,23 @@ def _store_sentiment(issue_id: int, result: dict) -> None:
         conn.close()
 
 
+def _get_stored_comment_count(issue_id: int) -> int | None:
+    """Return the stored comment count for an issue, or None if not stored."""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT comment_count FROM issues WHERE id = ?", (issue_id,)
+        ).fetchone()
+        return row["comment_count"] if row else None
+    finally:
+        conn.close()
+
+
 async def score_issue(issue_id: int, force: bool = False) -> ScoreResponse:
     """Fetch, analyze, cache, and return a scored issue.
 
     If force=True, re-fetches and re-scores even if cached.
+    Skips LLM analysis if comment count hasn't changed since last scoring.
     """
     # Check cache first
     if not force:
@@ -230,7 +243,11 @@ async def score_issue(issue_id: int, force: bool = False) -> ScoreResponse:
 
     api_comments = await fetch_comments(issue_id)
 
-    # Store raw data
+    # Check if comments have changed since last scoring
+    stored_count = _get_stored_comment_count(issue_id)
+    comments_changed = stored_count is None or stored_count != issue.comment_count
+
+    # Store raw data (always update issue/comments regardless)
     _store_issue(issue, api_comments)
 
     # Build comment dicts for analysis
@@ -244,6 +261,14 @@ async def score_issue(issue_id: int, force: bool = False) -> ScoreResponse:
             "commenter_id": c.commenter.id if c.commenter else None,
             "is_auto_generated": is_auto_generated(c.comment),
         })
+
+    # Skip LLM if comment count is unchanged and we have existing scores
+    if not comments_changed:
+        cached = _get_cached(issue_id)
+        if cached:
+            log.info("Issue %d: comment count unchanged (%d), skipping LLM", issue_id, stored_count)
+            cached.cached = True
+            return cached
 
     # Run LLM analysis
     result = analyze_sentiment(
